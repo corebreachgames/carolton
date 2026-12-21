@@ -1,4 +1,4 @@
-"""Build Bellweather, from the south looking north. One unit is one metre."""
+"""Build Carolton, from the south looking north. One unit is one metre."""
 import bpy, math, random, json, os
 from math import pi, sin, cos, sqrt, atan2, tau
 from mathutils import Vector, Matrix
@@ -10,7 +10,7 @@ random.seed(1225)
 rand=random.uniform
 pick=random.choice
 scene=bpy.context.scene
-scene.name='Bellweather • Christmas Eve'
+scene.name='Carolton • Christmas Eve'
 # Run from factory defaults in a separate background process.
 for obj in list(scene.objects): bpy.data.objects.remove(obj,do_unlink=True)
 scene.render.resolution_x=1920
@@ -899,7 +899,7 @@ for layer in range(3):
         A,B,D=[V[k] for k in face]; normal=(B-A).cross(D-A).normalized()
         c=['snow','frost','haze'][layer] if normal.z>.56 or A.z>13+layer*8 else pick([['glacier','cliff','blueice'],['ridge','cliff','glacier'],['cliff','haze']][layer])
         F.append(face);C.append(c);S.append(False)
-    flush('Bellweather Pass '+str(layer+1))
+    flush('Carolton Pass '+str(layer+1))
 
 # Export the playable geometry before adding the Blender-only sky and lighting rig.
 (root/'game'/'layout.json').write_text(json.dumps(meta,indent=1))
@@ -952,4 +952,4 @@ for area in bpy.context.screen.areas:
         s.shading.show_cavity=True
         s.shading.type='RENDERED'
 bpy.context.preferences.filepaths.save_version=0
-bpy.ops.wm.save_as_mainfile(filepath=str(root/'Bellweather.blend'),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(root/'Carolton.blend'),compress=True)

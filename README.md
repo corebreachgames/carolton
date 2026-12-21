@@ -1,6 +1,6 @@
-# Bellweather
+# Carolton
 
-Double-click **Bellweather.app** to walk through the village on this Mac. The app is self-contained. Open **Bellweather.blend** to work with the model in Blender. Use Rendered shading in camera view to preview the lighting.
+Double-click **Carolton.app** to walk through the village on this Mac. The app is self-contained. Open **Carolton.blend** to work with the model in Blender. Use Rendered shading in camera view to preview the lighting.
 
 ![The square at twilight](previews/postcard.png)
 
@@ -22,7 +22,7 @@ Double-click **Bellweather.app** to walk through the village on this Mac. The ap
 
 Follow the cobblestones around the Christmas tree. Walk up to a wreath on any of the seven front doors and it will swing open. Explore the chapel, Holly Inn, bath house, fire station, school, florist and bakery. The rooms are on the ground floor. The towers and upper façades are decorative.
 
-Follow the south road to the mountains to bring up the exit prompt. Choose **Quit game** to close Bellweather or **Keep exploring** to stay. Esc also keeps you in the village. Walk back up the road and return to its end to bring up the prompt again.
+Follow the south road to the mountains to bring up the exit prompt. Choose **Quit game** to close Carolton or **Keep exploring** to stay. Esc also keeps you in the village. Walk back up the road and return to its end to bring up the prompt again.
 
 The instrumental arrangement of “Silent Night” fades in automatically. The music softens as you walk and as you approach a fireplace. You can leave the wind, footsteps and crackling fires on while the music is paused.
 
@@ -38,7 +38,7 @@ python3 model/sound.py
 /Applications/Blender.app/Contents/Resources/5.3/python/bin/python3.13 model/carol.py
 /Applications/Godot.app/Contents/MacOS/Godot --path game --headless --import
 /Applications/Godot.app/Contents/MacOS/Godot --path game --headless -- --check
-/Applications/Godot.app/Contents/MacOS/Godot --path game --headless --export-release macOS "$PWD/Bellweather.app"
+/Applications/Godot.app/Contents/MacOS/Godot --path game --headless --export-release macOS "$PWD/Carolton.app"
 ```
 
 The macOS preset uses local ad hoc signing. The app is intended for local use and has not been notarized for distribution.

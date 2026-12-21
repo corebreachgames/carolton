@@ -33,14 +33,14 @@ func _ready():
     column.add_theme_constant_override("separation", 14)
 
     var emblem := TextureRect.new()
-    emblem.texture = preload("res://bellweather.svg")
+    emblem.texture = preload("res://carolton.svg")
     emblem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     emblem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     emblem.custom_minimum_size.y = 102
     column.add_child(emblem)
 
     var title := Label.new()
-    title.text = "Leave Bellweather?"
+    title.text = "Leave %s?" % ProjectSettings.get_setting("application/config/name")
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     var serif := SystemFont.new()
     serif.font_names = PackedStringArray(["Georgia", "Times New Roman", "serif"])

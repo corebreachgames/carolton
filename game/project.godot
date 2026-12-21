@@ -1,9 +1,9 @@
 config_version=5
 [application]
-config/icon="res://bellweather.svg"
+config/icon="res://carolton.svg"
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0.048,0.071,0.149,1)
-config/name="Bellweather"
+config/name="Carolton"
 run/main_scene="res://square.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 [display]

@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://y7n65xgd8bmc"
-path="res://.godot/imported/bellweather.svg-dcc08f3c5a4dd37f9ca339e59efa0ea7.ctex"
+path="res://.godot/imported/carolton.svg-cea2e1ce8fea8db201f2584fccc13aba.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://bellweather.svg"
-dest_files=["res://.godot/imported/bellweather.svg-dcc08f3c5a4dd37f9ca339e59efa0ea7.ctex"]
+source_file="res://carolton.svg"
+dest_files=["res://.godot/imported/carolton.svg-cea2e1ce8fea8db201f2584fccc13aba.ctex"]
 
 [params]
 
