@@ -1,0 +1,7 @@
+.godot/
+*.blend[0-9]*
+*.app/
+*.log
+/.logs/
+.DS_Store
+__pycache__/
