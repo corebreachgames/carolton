@@ -25,7 +25,7 @@ func check(ok, message):
         push_error(message)
 
 func approach(brisk):
-    village.foot = Vector2(0,-15)
+    village.foot = village.path_end + Vector2(0,6)
     village.yaw = PI
     village.pitch = -.085
     village._process(.016)
@@ -37,7 +37,8 @@ func approach(brisk):
     key_event(KEY_W,false)
     key_event(KEY_SHIFT,false)
     print("Reached ", village.foot," brisk=",brisk)
-    check(village.foot.y < -20.59 and village.foot.y > -20.8, "Prompt opened away from the last cobbles")
+    var remaining = village.foot.y - village.path_end.y
+    check(remaining < .41 and remaining > .2, "Prompt opened away from the last cobbles")
     check(village.exit_prompt.visible and village.exit_prompt.explore.has_focus(), "Stay must be the default")
 
 func run():
@@ -47,7 +48,7 @@ func run():
     var dialog=village.exit_prompt
     await process_frame
     check(not dialog.visible, "Prompt at spawn")
-    village.foot=Vector2(4,-21)
+    village.foot=village.path_end+Vector2(4,0)
     village._process(.016)
     check(not dialog.visible,"Prompt outside road")
     approach(false)
@@ -70,7 +71,7 @@ func run():
     key_event(KEY_W,true)
     for i in 90:village._process(1./60)
     key_event(KEY_W,false)
-    check(not dialog.visible and village.foot.y < -23.6, "Reopened at boundary or failed to resume walking")
+    check(not dialog.visible and village.foot.y < .4-village.bounds.y, "Reopened at boundary or failed to resume walking")
     key_event(KEY_S,true)
     for i in 115:village._process(1./60)
     key_event(KEY_S,false)

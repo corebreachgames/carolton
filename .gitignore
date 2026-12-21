@@ -3,5 +3,6 @@
 *.app/
 *.log
 /.logs/
+/.codex-attachments/
 .DS_Store
 __pycache__/

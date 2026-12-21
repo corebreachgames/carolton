@@ -1,16 +1,19 @@
 extends Node3D
 
-const START := Vector2(-3.75,-13.4)
+const START := Vector2(-1.82,-16.4)
+const START_YAW := -.11
 const RADIUS := 0.268
-const BRIDGE := Vector2(8.539,-1.283)
-# Last row of cobbles on the south road in model/village.py.
-const PATH_END := Vector2(0,-21)
+var bridge: Vector2
+var path_end: Vector2
+var gazebo: Vector2
+var bounds: Vector2
 const MUSIC_DB := -18.0
 const STEP_METERS := 1.84
 var data: Dictionary
+var rooms: Array
 var eye := Camera3D.new()
 var foot := START
-var yaw := -0.204
+var yaw := START_YAW
 var pitch := 0.169
 var boxes: Array[Rect2] = []
 var turns: Array[float] = []
@@ -30,15 +33,24 @@ var quitting := false
 
 func _ready():
     data=JSON.parse_string(FileAccess.get_file_as_string("res://layout.json"))
+    rooms=data.houses+[data.greenhouse]
+    bridge=Vector2(data.bridge[0],data.bridge[1])
+    path_end=Vector2(data.path_end[0],data.path_end[1])
+    gazebo=Vector2(data.gazebo.center[0],data.gazebo.center[1])
+    bounds=Vector2(data.radius[0],data.radius[1])
     var model=preload("res://village.glb").instantiate()
     add_child(model)
     for b in data.boxes:
         boxes.append(Rect2(b[0],b[1],b[2]*.5,b[3]*.5))
         turns.append(b[4])
-    for d in data.doors:
+    for d in data.doors+[data.engine_bay]:
         var leaf=model.find_child(d[0],true,false)
         assert(leaf != null)
-        doors.append([leaf,Vector2(d[1],d[2]),0.0])
+        var right:Node3D=null
+        if d.size()>4:
+            right=model.find_child(d[4],true,false)
+            assert(right != null)
+        doors.append([leaf,Vector2(d[1],d[2]),0.0,d[3],right,d[5] if right else .83])
     eye.fov=70
     eye.near=.038
     eye.far=185
@@ -90,7 +102,7 @@ func atmosphere():
     env.sky.sky_material=skymat
     env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
     env.ambient_light_color=Color("92adff")
-    env.ambient_light_energy=.287
+    env.ambient_light_energy=.194
     env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
     env.tonemap_mode=Environment.TONE_MAPPER_ACES
     env.tonemap_white=5.0
@@ -107,16 +119,16 @@ func atmosphere():
     env.ssao_power=1.65
     env.fog_enabled=true
     env.fog_light_color=Color("8795d7")
-    env.fog_light_energy=.228
-    env.fog_density=.009
+    env.fog_light_energy=.178
+    env.fog_density=.0076
     env.fog_sky_affect=.09
     var moon=DirectionalLight3D.new()
     add_child(moon)
     moon.rotation_degrees=Vector3(-51,-38,0)
     moon.light_color=Color("a1baff")
-    moon.light_energy=.37
+    moon.light_energy=.297
     moon.shadow_enabled=true
-    moon.directional_shadow_max_distance=56
+    moon.directional_shadow_max_distance=72
     moon.shadow_blur=1.6
     for l in data.lights:
         var light=OmniLight3D.new()
@@ -128,13 +140,13 @@ func atmosphere():
         light.light_size=.16
         light.light_specular=.189
         light.distance_fade_enabled=true
-        light.distance_fade_begin=26
+        light.distance_fade_begin=35
         light.distance_fade_length=10
         if l[5]=="fire": fires.append(light)
         add_child(light)
 
 func indoors(p:Vector2,pad:float=0.0)->bool:
-    for h in data.houses:
+    for h in rooms:
         var q=(p-Vector2(h[0],h[1])).rotated(-h[2])
         if absf(q.x)<h[3]*.5+pad and q.y > -pad and q.y<h[4]+pad:return true
     return false
@@ -145,17 +157,19 @@ func snowfall():
     mm.transform_format=MultiMesh.TRANSFORM_3D
     mm.use_custom_data=true
     mm.mesh=QuadMesh.new()
-    mm.instance_count=11500
+    var extent := bounds + Vector2(3,4)
+    mm.instance_count=roundi(12.1*extent.x*extent.y)
     var mat=ShaderMaterial.new()
     mat.shader=preload("res://flurry.gdshader")
     snow.material_override=mat
     for i in mm.instance_count:
-        var p=Vector2(randf_range(-34,34),randf_range(-28,28))
-        while indoors(p,.62): p=Vector2(randf_range(-34,34),randf_range(-28,28))
+        var p=extent*Vector2(randf_range(-1,1),randf_range(-1,1))
+        while indoors(p,.62) or p.distance_squared_to(gazebo)<3.35*3.35:
+            p=extent*Vector2(randf_range(-1,1),randf_range(-1,1))
         mm.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(p.x,0,-p.y)))
         mm.set_instance_custom_data(i,Color(randf()*TAU,randf_range(.38,1.1),randf()*16,randf_range(.45,1.15)))
     snow.multimesh=mm
-    snow.custom_aabb=AABB(Vector3(-36,-1,-30),Vector3(72,19,60))
+    snow.custom_aabb=AABB(Vector3(-extent.x,-1,-extent.y),Vector3(2*extent.x,19,2*extent.y)).grow(1)
     add_child(snow)
 
 func move_player(delta:Vector2):
@@ -170,16 +184,17 @@ func move_player(delta:Vector2):
             var normal=q-q.clamp(-b.size,b.size)
             var dist=normal.length()
             if dist>0 and dist<RADIUS:p+=normal.rotated(turns[i])*((RADIUS-dist)/dist)
-        # The open door rests along the left side of the entrance.
-        for i in doors.size():
-            if doors[i][2]<.94:continue
-            var a=data.doors[i][3]
-            var local=(p-doors[i][1]).rotated(-a)
-            var nearest=Vector2(-.83,clampf(local.y,0,1.65))
+        # The engine bay has an open leaf against each jamb.
+        for door in doors:
+            if door[2]<.94:continue
+            var a=door[3]
+            var local=(p-door[1]).rotated(-a)
+            var jamb=door[5] if door[4] and local.x>0 else -door[5]
+            var nearest=Vector2(jamb,clampf(local.y,0,1.66))
             var gap=local-nearest
             if gap.length()<RADIUS+.1:
                 p+=(gap.normalized()*(RADIUS+.1)-gap).rotated(a)
-        var radii=Vector2(data.radius[0],data.radius[1])-Vector2.ONE*RADIUS
+        var radii=bounds-Vector2.ONE*RADIUS
         foot=(p/radii).limit_length()*radii
 
 func swing(dt:float):
@@ -190,6 +205,7 @@ func swing(dt:float):
             bell.play()
         door[2]=move_toward(door[2],1.0 if near else 0.0,dt*2.55)
         door[0].rotation.y=smoothstep(0,1,door[2])*1.57
+        if door[4]:door[4].rotation.y=-door[0].rotation.y
 
 func _input(e):
     if preview or quitting:return
@@ -220,7 +236,7 @@ func _input(e):
             music_db=maxf(music_db-2.0,-40.0)
         if e.keycode==KEY_R:
             foot=START
-            yaw=-.204
+            yaw=START_YAW
             pitch=.169
     if e is InputEventMouseButton and e.pressed:
         Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
@@ -232,9 +248,18 @@ func _input(e):
 
 func key(k): return float(Input.is_physical_key_pressed(k))
 
+func gazebo_height(p:Vector2)->float:
+    var q=(p-gazebo).rotated(-data.gazebo.angle)
+    # Project onto the three distinct face normals of the hexagon.
+    var extent=maxf(absf(q.y),.8660254*absf(q.x)+.5*absf(q.y))
+    if extent<=data.gazebo.edge:return data.gazebo.deck
+    if absf(q.x)>1.11 or q.y>=0:return 0
+    # Ease the camera up the three stone treads.
+    return data.gazebo.deck*smoothstep(0,1,1+(q.y+data.gazebo.edge)/data.gazebo.run)
+
 func update_view():
-    var v=foot-BRIDGE
-    height=0
+    var v=foot-bridge
+    height=gazebo_height(foot)
     if absf(v.y)<1.0 and absf(v.x)<4.12:height=.74*(1.0-v.x*v.x/16.0)+.05
     if indoors(foot):height=.128
     eye.position=Vector3(foot.x,1.64+height-sway*cos(TAU*step_phase)*.027,-foot.y)
@@ -267,7 +292,7 @@ func _process(dt):
     check_path_end()
 
 func check_path_end():
-    var offset := foot-PATH_END
+    var offset := foot-path_end
     # Include the short stretch of snow beyond the road up to the mountain.
     if absf(offset.x)>3.0 or offset.y>2.5:
         exit_armed=true
@@ -294,17 +319,24 @@ func quit_village():
 func check_walk():
     preview=true
     var failed=false
-    for i in data.houses.size():
-        var h=data.houses[i]
-        var door=doors[i]
-        var axis=Vector2.UP.rotated(h[2])
-        var center=Vector2(h[0],h[1])
+    for door in doors:
+        var axis=Vector2.UP.rotated(door[3])
+        var center=door[1]+axis*.12
         foot=center+axis*3.1
         swing(1)
         for j in 75:
             move_player(-axis*.081)
             swing(1./60)
         var inside=indoors(foot) and foot.distance_to(center-axis*2.975)<.08 and door[2]>.95
+        if door[0].name=="Door_Florist":
+            var aisle=foot
+            move_player(axis.orthogonal()*3.95)
+            update_view()
+            var reached=foot.distance_to(aisle+axis.orthogonal()*3.95)<.03 and height>.1
+            move_player(-axis.orthogonal()*3.95)
+            print("Greenhouse aisle and return ",reached," at ",foot)
+            if not reached or foot.distance_to(aisle)>.03:failed=true
+        if door[4] and door[4].rotation.y> -1.5:failed=true
         for j in 75:
             move_player(axis*.081)
             swing(1./60)
@@ -312,26 +344,42 @@ func check_walk():
         var ok=inside and not indoors(foot) and door[2]==0.0
         print(door[0].name, " enter, exit, close ",ok," at ",foot)
         if not ok:failed=true
-        # Approach to the right of the door must be stopped by the wall.
-        foot=center+axis*1.8+axis.orthogonal()*1.72
+        # The wall next to each entrance must still stop the player.
+        foot=center+axis*1.8+axis.orthogonal()*(door[5]+.48)
         move_player(-axis*2.55)
         if indoors(foot):failed=true
-    foot=BRIDGE-Vector2(4.05,0)
+    foot=bridge-Vector2(4.05,0)
     move_player(Vector2(4.05,0))
     update_view()
     if height<.73:failed=true
     move_player(Vector2(4.05,0))
     print("Across the bridge ",foot)
-    if foot.x<BRIDGE.x+4:failed=true
-    foot=Vector2(0,-21)
+    if foot.x<bridge.x+4:failed=true
+    var outward=Vector2.UP.rotated(data.gazebo.angle)
+    var junction=gazebo-outward*(gazebo.x/outward.x)
+    foot=junction
+    move_player(gazebo-junction)
+    update_view()
+    var entered=foot.distance_to(gazebo)<.02 and absf(height-data.gazebo.deck)<.01
+    for side in range(1,6):
+        foot=gazebo
+        move_player(outward.rotated(side*PI/3)*3.5)
+        if foot.distance_to(gazebo)>data.gazebo.edge:failed=true
+    foot=gazebo
+    move_player(junction-gazebo)
+    update_view()
+    var returned=foot.distance_to(junction)<.02 and height==0
+    print("Gazebo entry and return ",entered and returned)
+    if not entered or not returned:failed=true
+    foot=path_end
     move_player(Vector2(0,-22))
     print("Southern perimeter ",foot)
-    if foot.y < -24 or foot.y > -22: failed=true
+    if absf(foot.y+bounds.y-RADIUS)>.01: failed=true
     for i in 72:
         var v=Vector2.RIGHT.rotated(TAU*i/72)
-        foot=v*Vector2(30.72,23.72)
+        foot=v*(bounds-Vector2.ONE*(RADIUS+.01))
         move_player(v*2)
-        if (foot/Vector2(31,24)).length()>1:failed=true
+        if (foot/bounds).length()>1:failed=true
     print("Entrances, walls, bridge and mountain ring passed: ",not failed)
     get_tree().quit(1 if failed else 0)
 
@@ -340,13 +388,38 @@ func capture():
     var views=[
         ["arrival",eye.position,Vector3.ZERO],
         ["square",Vector3(-6.93,1.64,4.21),Vector3(1.4,3.44,-1.3)],
-        ["postcard",Vector3(-4.5,6.38,15.09),Vector3(.37,4.987,-1.67)],
-        ["bridge",Vector3(3.98,1.64,1.283),Vector3(17,2.52,-.2)],
-        ["aerial",Vector3(.01,36,12),Vector3.ZERO]]
-    for i in [1,0,6]:
+        ["postcard",Vector3(-5.3,7.55,20.2),Vector3(.37,6.04,-1.67)],
+        ["bridge",Vector3(bridge.x-4.65,1.64,-bridge.y),Vector3(23,2.52,-.2)],
+        ["aerial",Vector3(.01,48,16),Vector3.ZERO]]
+    var pavilion=Vector3(gazebo.x,3.58,-gazebo.y)
+    views.append(["gazebo",pavilion+Vector3(9.24,2.22,-.15),pavilion])
+    views.append(["gazebo_inside",Vector3(gazebo.x,1.64+data.gazebo.deck,-gazebo.y),Vector3(0,3.33,0)])
+    views.append(["south_road",Vector3(.42,1.64,13.85),Vector3(-3.42,2.54,23.06)])
+    var station=data.houses[3]
+    var front=Vector2(station[0],station[1])
+    var approach=Vector2.UP.rotated(station[2])
+    var outside=front+approach*9.98-approach.orthogonal()*9.18
+    var facade=front-approach*1.2-approach.orthogonal()*1.25
+    views.append(["firehouse",Vector3(outside.x,7.74,-outside.y),Vector3(facade.x,4.33,-facade.y)])
+    var shop=data.doors[5]
+    var entrance=Vector2(shop[1],shop[2])
+    var out=Vector2.UP.rotated(shop[3])
+    var left=out.orthogonal()
+    var viewpoint=entrance+out*12.45+left*1.64
+    var storefront=entrance-out*.3+left*.45
+    views.append(["nursery",Vector3(viewpoint.x,7.67,-viewpoint.y),Vector3(storefront.x,5.07,-storefront.y)])
+    var aisle_start=entrance-out*2.8
+    var flowers=aisle_start+left*4.8+out*.92
+    views.append(["greenhouse",Vector3(aisle_start.x,1.73,-aisle_start.y),Vector3(flowers.x,1.89,-flowers.y)])
+    for door in doors:
+        if door[4] or door[0].name=="Door_Firehouse":
+            var point=door[1]+approach*2.5
+            views.append([door[0].name,Vector3(point.x,1.64,-point.y),Vector3(door[1].x,1.62,-door[1].y)])
+    for i in [0,1,2,5,6]:
         var h=data.houses[i]
         var x=Vector2(h[0],h[1])
         var axis=Vector2.UP.rotated(h[2])
+        if i==5:x=entrance+axis*.12
         for dist in [6.1,2.23,-1.17]:
             var p=x+axis*dist
             var q=x-axis*4
@@ -378,7 +451,7 @@ func chimney_smoke():
         mm.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(p[0],p[2],-p[1])))
         mm.set_instance_custom_data(i,Color(i*.076923+floorf(i/13.)*.219,0,0))
     puffs.multimesh=mm
-    puffs.custom_aabb=AABB(Vector3(-30,6,-24),Vector3(60,14,48))
+    puffs.custom_aabb=AABB(Vector3(-bounds.x,6,-bounds.y),Vector3(2*bounds.x,14,2*bounds.y))
     add_child(puffs)
 
 var wind:AudioStreamPlayer

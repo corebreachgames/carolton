@@ -20,9 +20,13 @@ Double-click **Carolton.app** to walk through the village on this Mac. The app i
 | R | Return to the starting view |
 | Command + Q | Quit |
 
-Follow the cobblestones around the Christmas tree. Walk up to a wreath on any of the seven front doors and it will swing open. Explore the chapel, Holly Inn, bath house, fire station, school, florist and bakery. The rooms are on the ground floor. The towers and upper façades are decorative.
+Follow the cobblestones around the Christmas tree. Walk up to any entrance and the doors will swing open. Explore the twin-tower chapel, Punch & Judy Puppet Theater, Allsop’s Brew House, Carolton Village Fire Station, Carolton Elementary, Netties Nursery and Wickets Inn. The fire station has two entrances, the small front door and the red engine bay. Inside Netties Nursery, turn left through the arch to visit the greenhouse. The rooms are on the ground floor. The towers and upper façades are decorative.
 
-Follow the south road to the mountains to bring up the exit prompt. Choose **Quit game** to close Carolton or **Keep exploring** to stay. Esc also keeps you in the village. Walk back up the road and return to its end to bring up the prompt again.
+Open the [building gallery](previews/buildings/index.html) to see the seven buildings and gazebo modeled from close-up photographs.
+
+Follow the south road toward the mountains. Take the short path on the right and climb the gazebo steps for a view back toward the Christmas tree.
+
+Continue to the end of the south road to bring up the exit prompt. Choose **Quit game** to close Carolton or **Keep exploring** to stay. Esc also keeps you in the village. Walk back up the road and return to its end to bring up the prompt again.
 
 The instrumental arrangement of “Silent Night” fades in automatically. The music softens as you walk and as you approach a fireplace. You can leave the wind, footsteps and crackling fires on while the music is paused.
 
@@ -34,6 +38,7 @@ The instrumental arrangement of “Silent Night” fades in automatically. The m
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python-exit-code 1 --python model/village.py
+/Applications/Blender.app/Contents/MacOS/Blender --background Carolton.blend --python-exit-code 1 --python model/portraits.py
 python3 model/sound.py
 /Applications/Blender.app/Contents/Resources/5.3/python/bin/python3.13 model/carol.py
 /Applications/Godot.app/Contents/MacOS/Godot --path game --headless --import
