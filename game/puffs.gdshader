@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never;
+render_mode cull_disabled, depth_draw_never, diffuse_lambert_wrap, specular_disabled;
 varying float alpha;
 void vertex(){
     float age=fract(TIME*.155+INSTANCE_CUSTOM.x);
@@ -10,6 +10,8 @@ void vertex(){
     VERTEX.xy*=.53+age*2.37;
 }
 void fragment(){
-    ALBEDO=vec3(.535,.496,.617);
+    ALBEDO=vec3(.68,.65,.7);
+    EMISSION=vec3(.27,.27,.34);
+    ROUGHNESS=1.;
     ALPHA=alpha*(1.-smoothstep(.08,.5,length(UV-.5)));
 }

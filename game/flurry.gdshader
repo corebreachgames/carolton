@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never;
+render_mode cull_disabled, depth_draw_never, diffuse_lambert_wrap, specular_disabled;
 varying float alpha;
 void vertex(){
     vec4 d=INSTANCE_CUSTOM;
@@ -14,6 +14,8 @@ void vertex(){
     VERTEX.xy*=.019+.027*d.y;
 }
 void fragment(){
-    ALBEDO=vec3(1.35,1.51,1.88);
+    ALBEDO=vec3(.89,.94,1.);
+    EMISSION=vec3(.71,.89,1.29);
+    ROUGHNESS=.88;
     ALPHA=alpha*(1.-smoothstep(.1,.5,length(UV-.5)));
 }

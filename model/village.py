@@ -6,6 +6,9 @@ from pathlib import Path
 from contextlib import contextmanager
 
 root=Path(__file__).resolve().parents[1]
+import sys
+sys.path.insert(0,str(root/'model'))
+import finish
 random.seed(1225)
 rand=random.uniform
 pick=random.choice
@@ -89,7 +92,7 @@ def flush(name,bevel=0,pivot=(0,0,0)):
     if bevel:
         b=o.modifiers.new('Glazed edges','BEVEL')
         b.width=bevel
-        b.segments=2
+        b.segments=1 if name.startswith('Frosted cobblestones') else 2
         b.harden_normals=True
         b.use_clamp_overlap=False
         b.angle_limit=.76
@@ -1862,6 +1865,7 @@ flush('Christmas deliveries')
 
 collection('Snow and granite')
 box(0,0,-.214,2*rx+10,2*ry+10,.417,'snow')
+flush('Snowfield')
 def cobbles(x,y,a,width=5):
     with at(x,y,0,a):
         for j in range(width):
@@ -1872,6 +1876,7 @@ for i in range(140):
     a=i*tau/140
     cobbles(square_radius*sin(a),-square_radius*cos(a),a-pi/2,7)
 
+flush('Frosted cobblestones • square',.027)
 # Ease each approach from its doorway to the circular walk. The florist's
 # path meets the far end of the bridge so the deck stays clear of paving.
 def lane(x,y,a,ex,ey,width=7):
@@ -1892,9 +1897,11 @@ for door,(x,y,a,w,d) in zip(meta['doors'],meta['houses']):
         y+=station_entry*sin(a)
     if door[0]=='Door_Florist':
         lane(door[1]+sin(a)*.12,door[2]-cos(a)*.12,a,bridge[0]+4,bridge[1],5)
+        flush('Frosted cobblestones • bridge',.027)
         continue
     scale=(square_radius+1.03)/math.hypot(x,y)
     lane(x,y,a,x*scale,y*scale)
+    flush('Frosted cobblestones • '+door[0][5:],.027)
 lane(*path_end,pi,0,-square_radius-1.03)
 flush('Frosted cobblestones',.027)
 def in_house(x,y,pad=0):
@@ -1906,6 +1913,9 @@ for x,y,h in [(-11.5,13.59,6.58),(-12.91,12.64,3.96),(3.45,17.18,5.6),
               (17.92,9.56,5.3),(19.91,9.08,3.58),(-21.87,-9.05,5.63),
               (18.56,-10.92,5.77),(-9.95,-18.3,6.2),(6.52,-17.81,4.9)]:
     fir(x,y,h)
+flush('Pines along the road')
+# Batch distant woodland by sector so light and view frusta cull whole stands.
+woodland=[[] for _ in range(10)]
 for i in range(560):
     a=rand(0,tau);r=rand(.37,1.113)
     x=rx*r*cos(a); y=ry*r*sin(a)
@@ -1913,11 +1923,16 @@ for i in range(560):
     if r>.84 or random.random()<.34:
         h=rand(3.27,8.745)
         if min(math.hypot(x-X,y-Y) for X,Y in lamps)<1.28: continue
-        fir(x,y,h,False,r<1.06)
-        ball(x,y,.039,h*.237,'snow',h*.262,h*.083,9,5)
+        if r<1.06:solid(x,y,1.47*(h*.237),1.47*(h*.237))
+        woodland[int(a/tau*10)].append((x,y,h))
     elif r>.66:
         ball(x,y,0,rand(.532,2.222),'snow',rand(.424,1.947),rand(.178,.657))
-flush('The pine woods')
+flush('Forest snowdrifts')
+for sector,trees in enumerate(woodland):
+    for x,y,h in trees:
+        fir(x,y,h,block=False)
+        ball(x,y,.039,h*.237,'snow',h*.262,h*.083,9,5)
+    flush('The pine woods '+str(sector))
 # Continuous concentric ridges, ridgelines with spurs converging at the peaks
 for layer in range(3):
     n=192
@@ -2130,6 +2145,9 @@ def pass_gazebo(x,y,a):
 
 pass_gazebo(-6.65,-22.25,1.89)
 
+bpy.context.view_layer.update()
+finish.apply(scene,M)
+finish.ground_occlusion(scene)
 # Export the playable geometry before adding the Blender-only sky and lighting rig.
 (root/'game'/'layout.json').write_text(json.dumps(meta,indent=1))
 bpy.context.view_layer.update()
@@ -2141,21 +2159,12 @@ world.use_nodes=True
 bg=next(n for n in world.node_tree.nodes if n.type=='BACKGROUND')
 nodes=world.node_tree.nodes
 links=world.node_tree.links
-tex=nodes.new('ShaderNodeTexCoord')
-split=nodes.new('ShaderNodeSeparateXYZ')
-grad=nodes.new('ShaderNodeValToRGB')
-grad.color_ramp.elements[0].color=(.474,.192,.19,1)
-grad.color_ramp.elements[1].color=(.01,.025,.096,1)
-grad.color_ramp.elements[1].position=.7
-grad.color_ramp.elements.new(.327).color=(.068,.095,.284,1)
-inv=nodes.new('ShaderNodeMath');inv.operation='MULTIPLY';inv.inputs[1].default_value=-1
-links.new(tex.outputs['Normal'],split.inputs[0])
-links.new(split.outputs[2],inv.inputs[0])
-links.new(inv.outputs[0],grad.inputs[0])
-links.new(grad.outputs[0],bg.inputs[0])
-tex.location=(-1050,0);split.location=(-850,0);inv.location=(-650,0);grad.location=(-461,0)
-
-bg.inputs[1].default_value=.42
+sky=nodes.new('ShaderNodeTexEnvironment')
+sky.image=finish.panorama()
+sky.location=(-640,0)
+links.new(sky.outputs[0],bg.inputs[0])
+bg.inputs[1].default_value=.62
+scene.view_settings.view_transform='AgX'
 def light(name,p,energy,c,size):
     l=bpy.data.lights.new(name,'POINT');l.energy=energy;l.color=c;l.shadow_soft_size=size
     o=bpy.data.objects.new(name,l);o.location=p;group.objects.link(o);return o

@@ -1,5 +1,6 @@
 extends Node3D
 
+const Lighting = preload("res://lighting.gd")
 const START := Vector2(-1.82,-16.4)
 const START_YAW := -.11
 const RADIUS := 0.268
@@ -55,7 +56,7 @@ func _ready():
     eye.near=.038
     eye.far=185
     add_child(eye)
-    atmosphere()
+    atmosphere(model)
     snowfall()
     chimney_smoke()
     add_child(hint)
@@ -90,46 +91,10 @@ func _ready():
     Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
     update_view()
 
-func atmosphere():
-    var world=WorldEnvironment.new()
-    var env=Environment.new()
-    world.environment=env
+func atmosphere(model: Node3D):
+    var world = Lighting.new()
     add_child(world)
-    env.background_mode=Environment.BG_SKY
-    env.sky=Sky.new()
-    var skymat=ShaderMaterial.new()
-    skymat.shader=preload("res://twilight.gdshader")
-    env.sky.sky_material=skymat
-    env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color=Color("92adff")
-    env.ambient_light_energy=.194
-    env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
-    env.tonemap_mode=Environment.TONE_MAPPER_ACES
-    env.tonemap_white=5.0
-    env.tonemap_exposure=.57
-    env.glow_enabled=true
-    env.glow_intensity=.482
-    env.glow_strength=.886
-    env.glow_bloom=.018
-    env.glow_hdr_threshold=.938
-    env.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
-    env.ssao_enabled=true
-    env.ssao_radius=1.5
-    env.ssao_intensity=2.38
-    env.ssao_power=1.65
-    env.fog_enabled=true
-    env.fog_light_color=Color("8795d7")
-    env.fog_light_energy=.178
-    env.fog_density=.0076
-    env.fog_sky_affect=.09
-    var moon=DirectionalLight3D.new()
-    add_child(moon)
-    moon.rotation_degrees=Vector3(-51,-38,0)
-    moon.light_color=Color("a1baff")
-    moon.light_energy=.297
-    moon.shadow_enabled=true
-    moon.directional_shadow_max_distance=72
-    moon.shadow_blur=1.6
+    world.configure(model, rooms)
     for l in data.lights:
         var light=OmniLight3D.new()
         light.position=Vector3(l[0],l[2],-l[1])
@@ -138,10 +103,19 @@ func atmosphere():
         light.omni_attenuation=1.48
         light.light_color=Color("ff9e48") if l[5]!="fire" else Color("ff792d")
         light.light_size=.16
-        light.light_specular=.189
+        light.light_specular=.26 if l[5]=="fire" else .49
+        light.light_volumetric_fog_energy=.48
+        if l[5]=="lantern" and l[3]>6.0:
+            light.shadow_enabled=true
+            light.shadow_caster_mask=1
+            light.shadow_opacity=.78
+            light.shadow_normal_bias=.52
+            light.shadow_blur=1.7
+            light.distance_fade_shadow=6.5
+            light.light_volumetric_fog_energy=1.15
         light.distance_fade_enabled=true
         light.distance_fade_begin=35
-        light.distance_fade_length=10
+        light.distance_fade_length=6
         if l[5]=="fire": fires.append(light)
         add_child(light)
 
@@ -168,6 +142,8 @@ func snowfall():
             p=extent*Vector2(randf_range(-1,1),randf_range(-1,1))
         mm.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(p.x,0,-p.y)))
         mm.set_instance_custom_data(i,Color(randf()*TAU,randf_range(.38,1.1),randf()*16,randf_range(.45,1.15)))
+    snow.layers=Lighting.WEATHER
+    snow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     snow.multimesh=mm
     snow.custom_aabb=AABB(Vector3(-extent.x,-1,-extent.y),Vector3(2*extent.x,19,2*extent.y)).grow(1)
     add_child(snow)
@@ -391,6 +367,10 @@ func capture():
         ["postcard",Vector3(-5.3,7.55,20.2),Vector3(.37,6.04,-1.67)],
         ["bridge",Vector3(bridge.x-4.65,1.64,-bridge.y),Vector3(23,2.52,-.2)],
         ["aerial",Vector3(.01,48,16),Vector3.ZERO]]
+    views.append(["pond",Vector3(9.34,1.17,3.83),Vector3(12.34,.56,1.61)])
+    var cart=Vector2(-10.98,-4.43)+Vector2.RIGHT.rotated(1.23)*1.389
+    var cart_eye=cart+Vector2(-2.05,-4.26).rotated(1.23)
+    views.append(["cart",Vector3(cart_eye.x,1.8,-cart_eye.y),Vector3(cart.x,1.37,-cart.y)])
     var pavilion=Vector3(gazebo.x,3.58,-gazebo.y)
     views.append(["gazebo",pavilion+Vector3(9.24,2.22,-.15),pavilion])
     views.append(["gazebo_inside",Vector3(gazebo.x,1.64+data.gazebo.deck,-gazebo.y),Vector3(0,3.33,0)])
@@ -431,7 +411,7 @@ func capture():
             eye.look_at(item[2])
             foot=Vector2(eye.position.x,-eye.position.z)
         swing(1)
-        for i in 7: await RenderingServer.frame_post_draw
+        for i in 24: await RenderingServer.frame_post_draw
         get_viewport().get_texture().get_image().save_png(folder+"/"+item[0]+".png")
     await get_tree().process_frame
     get_tree().quit()
@@ -450,6 +430,8 @@ func chimney_smoke():
         var p=data.smoke[floori(i/13.0)]
         mm.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(p[0],p[2],-p[1])))
         mm.set_instance_custom_data(i,Color(i*.076923+floorf(i/13.)*.219,0,0))
+    puffs.layers=Lighting.WEATHER
+    puffs.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     puffs.multimesh=mm
     puffs.custom_aabb=AABB(Vector3(-bounds.x,6,-bounds.y),Vector3(2*bounds.x,14,2*bounds.y))
     add_child(puffs)

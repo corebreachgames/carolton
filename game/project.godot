@@ -12,6 +12,14 @@ window/size/viewport_height=900
 window/stretch/mode="canvas_items"
 window/vsync/vsync_mode=1
 [rendering]
-anti_aliasing/quality/msaa_3d=1
+anti_aliasing/quality/use_taa=true
+anti_aliasing/quality/use_debanding=true
+reflections/reflection_atlas/reflection_size=128
+reflections/reflection_atlas/reflection_count=12
+reflections/sky_reflections/roughness_layers=6
+environment/ssil/blur_passes=2
+environment/ssao/fadeout_from=24.0
+environment/ssao/fadeout_to=48.0
+lights_and_shadows/positional_shadow/atlas_size=2048
 environment/defaults/default_clear_color=Color(0.041,0.062,0.175,1)
 textures/vram_compression/import_etc2_astc=true

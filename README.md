@@ -30,6 +30,22 @@ Continue to the end of the south road to bring up the exit prompt. Choose **Quit
 
 The instrumental arrangement of “Silent Night” fades in automatically. The music softens as you walk and as you approach a fireplace. You can leave the wind, footsteps and crackling fires on while the music is paused.
 
+## Rendering
+
+Carolton uses Godot Forward+ and a scene-linear, 2048 × 1024 OpenEXR sky. The sky lights the village and supplies the distant reflections. Screen-space reflections pick up moving detail. Local cubemaps fill in reflections outside the camera view, with box projection inside each building. These are real-time approximations, so offscreen reflections can differ from the live scene.
+
+`model/finish.py` builds the HDR panorama, projects the surface coordinates in metres and generates ten sets of seamless normal and roughness maps. The Blender file packs its images. The glTF export embeds the surface maps, including a separate occlusion map baked from the static geometry around the snowfield. `game/surfaces.gd` builds filtered mip levels when Godot imports the scene.
+
+`game/lighting.gd` sets up the sky, shadowed moon, local probes, atmospheric scattering, screen-space lighting, AgX tone mapping and bloom. Nearby street lamps also cast shadows. Temporal anti-aliasing and the depth-aware shutter pass use motion vectors from the renderer. The shutter operates on the HDR image before UI composition. Large windows scale the 3D view to target about 1.44 million pixels while the interface stays at display resolution.
+
+To check material coverage and measure the walk into the square, run the following command with the game window visible. It warms up for 120 frames and measures the next 240 with vertical sync off.
+
+```sh
+/Applications/Godot.app/Contents/MacOS/Godot --path game --windowed --resolution 1440x900 --disable-vsync --audio-driver Dummy --script "$PWD/tests/render_walk.gd"
+```
+
+Godot 4.7.2 on Metal reports seven unreleased texture handles at shutdown when reflection probes are enabled. This occurred with one probe and with all ten, including runs with the motion compositor disabled.
+
 ## Source
 
 - Blender 5.3 holds the editable village, lighting rig and postcard camera. Building parts are grouped by collection. Each front door has a separate mesh with its origin at the hinge.

@@ -1,0 +1,13 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://b08ehucp16cb7"
+path="res://.godot/imported/shutter.glsl-b297e4a3d84474ffc52dcce3bb6fa95c.res"
+
+[deps]
+
+source_file="res://shutter.glsl"
+dest_files=["res://.godot/imported/shutter.glsl-b297e4a3d84474ffc52dcce3bb6fa95c.res"]
+
+[params]
